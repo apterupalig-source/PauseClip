@@ -1,0 +1,66 @@
+name: Generate Gradle lockfile
+
+# Generates app/gradle.lockfile with Gradle dependency locking (needs the
+# Android SDK, so it runs on the GitHub Actions runner) and commits it back
+# to the branch so dependency scanners can resolve the build's dependencies.
+# Can be removed once the lockfile is committed; it is harmless to keep.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, appjet ]
+
+permissions:
+  contents: write
+
+jobs:
+  lockfile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Generate and verify lock state, then commit result or diagnostics
+        run: |
+          cat > /tmp/lock-init.gradle <<'EOF'
+          allprojects { p ->
+              if (p.name == 'app') {
+                  def handler = null
+                  try { handler = p.getDependencyLocking() } catch (Throwable ignored) { }
+                  if (handler == null) { handler = p.extensions.findByName('dependencyLocking') }
+                  if (handler == null) { throw new GradleException('dependencyLocking handler not found on ' + p.path) }
+                  handler.lockAllConfigurations()
+              }
+          }
+          EOF
+          status=0
+          gradle -I /tmp/lock-init.gradle :app:dependencies --write-locks --no-daemon > /tmp/diag.log 2>&1 || status=$?
+          echo "write_locks_exit=$status" >> /tmp/diag.log
+          find . -name '*lockfile' -not -path './.git/*' -print >> /tmp/diag.log
+          if [ "$status" -eq 0 ]; then
+            gradle assembleDebug --no-daemon >> /tmp/diag.log 2>&1 || status=$?
+            echo "assemble_exit=$status" >> /tmp/diag.log
+          fi
+          tail -n 80 /tmp/diag.log
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ "$status" -eq 0 ]; then
+            git add -A -- '*lockfile'
+            msg="Add Gradle dependency lockfile for dependency scanning"
+          else
+            cp /tmp/diag.log gradle-lockfile-diag.txt
+            git add gradle-lockfile-diag.txt
+            msg="chore: record Gradle lockfile generation diagnostics"
+          fi
+          if git diff --cached --quiet; then
+            echo "Nothing to commit."
+          else
+            git commit -m "$msg"
+            git push
+          fi
+          exit $status

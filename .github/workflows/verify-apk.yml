@@ -1,0 +1,57 @@
+name: Verify and Publish PauseClip APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, appjet ]
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - run: gradle assembleDebug --no-daemon
+      - name: Verify APK structure and signature
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          unzip -t "$APK" >/dev/null
+          ENTRIES=$(unzip -Z1 "$APK")
+          printf '%s\n' "$ENTRIES" | grep -qx 'AndroidManifest.xml'
+          printf '%s\n' "$ENTRIES" | grep -Eq '^classes[0-9]*\.dex$'
+          printf '%s\n' "$ENTRIES" | grep -qx 'resources.arsc'
+          printf 'APK exists and is a valid zip: %s bytes\n' "$(stat -c%s "$APK")"
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          APKSIGNER=$(find "$SDK/build-tools" -name apksigner -type f | sort -V | tail -1)
+          test -n "$APKSIGNER"
+          echo "Using apksigner: $APKSIGNER"
+          "$APKSIGNER" verify --verbose "$APK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PauseClip-debug-apk-verified
+          path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Publish public release asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="pauseclip-debug-${GITHUB_SHA::7}"
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" \
+              --title "PauseClip debug APK (${GITHUB_SHA::7})" \
+              --notes "Debug-signed PauseClip APK built and verified by GitHub Actions run ${GITHUB_RUN_ID} from commit ${GITHUB_SHA}."
+          fi

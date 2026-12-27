@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PauseClip</string>
+    <string name="tagline">Pause mid-recording. Keep one clean clip.</string>
+    <string name="timer_zero">00:00.0</string>
+
+    <string name="status_idle">Ready to record</string>
+    <string name="status_recording">Recording</string>
+    <string name="status_paused">Paused</string>
+    <string name="status_playing">Playing clip</string>
+
+    <string name="action_record">Record</string>
+    <string name="action_stop_save">Stop &amp; save</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_resume">Resume</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_cancel">Cancel</string>
+
+    <string name="clips_title">SAVED CLIPS</string>
+    <string name="clips_empty">No clips yet. Tap Record to make your first one.</string>
+
+    <string name="delete_title">Delete clip?</string>
+    <string name="delete_message">This removes the recording from your device permanently.</string>
+
+    <string name="toast_permission_required">Microphone permission is required to record clips.</string>
+    <string name="toast_record_failed">Could not start recording on this device.</string>
+    <string name="toast_pause_failed">Could not pause recording.</string>
+    <string name="toast_resume_failed">Could not resume recording.</string>
+    <string name="toast_clip_saved">Clip saved</string>
+    <string name="toast_clip_discarded">Recording discarded</string>
+    <string name="toast_clip_deleted">Clip deleted</string>
+    <string name="toast_playback_failed">Could not play this clip.</string>
+    <string name="toast_finish_recording_first">Stop the current recording first.</string>
+</resources>
