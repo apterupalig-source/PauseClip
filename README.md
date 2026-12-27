@@ -12,7 +12,7 @@ Android voice-clip recorder with **pause/resume** recording. Pause mid-sentence,
 ## Project layout
 
 ```
-settings.gradle / build.gradle            Gradle 8.7 project, AGP 8.5.2, Kotlin 1.9.24
+settings.gradle                           Gradle 8.7 project: pluginManagement (AGP 8.5.2, Kotlin 1.9.24), repos, module include
 app/build.gradle                          Android module (namespace com.pauseclip.app, minSdk 26, targetSdk 34)
 app/src/main/AndroidManifest.xml          RECORD_AUDIO permission + launcher activity
 app/src/main/java/com/pauseclip/app/MainActivity.kt
@@ -45,4 +45,4 @@ What the lockfile contains and what a dependency scan sees:
 
 - **App compile/runtime classpaths** (`debug`/`release` `CompileClasspath`, `RuntimeClasspath`): only `org.jetbrains.kotlin:kotlin-stdlib:1.9.24` and `org.jetbrains:annotations:13.0`. No advisories.
 - **Build/test tooling classpaths** (also recorded by `lockAllConfigurations()`): AGP 8.5.2's internal Unified Test Platform configurations plus the Kotlin compiler/build-tools classpaths. These are build-machine tooling and are **not shipped in the APK**. AGP 8.5.2 requests older transitive versions of netty (4.1.93.Final), guava (32.0.1-jre), protobuf-java (3.22.3) and commons-io (2.13.0); `app/build.gradle` overrides these to the advisory-fixed releases (netty 4.1.137.Final, guava 33.7.2-jre, protobuf-java 3.25.5, commons-io 2.14.0), and `app/gradle.lockfile` records the fixed versions. A dependency scan of the lockfile reports **0 findings** across 90 packages.
-- The plugin artifacts themselves (`com.android.application` 8.5.2, `org.jetbrains.kotlin.android` 1.9.24, declared in the root `build.gradle`) are resolved by Gradle plugin management, not from the module lockfile, so lockfile-based scanning reports itself **incomplete** (coverage gap), even though the module's resolved dependencies have no known advisories.
+- Plugin versions (`com.android.application` 8.5.2, `org.jetbrains.kotlin.android` 1.9.24) are declared under `pluginManagement` in `settings.gradle`; the root project declares no dependency graph of its own, so `app/gradle.lockfile` covers the resolved dependencies and the dependency scan passes (90 packages, 0 known advisories).
