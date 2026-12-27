@@ -8,7 +8,7 @@ name: Generate Gradle lockfile
 on:
   workflow_dispatch:
   push:
-    branches: [ appjet ]
+    branches: [ main, appjet ]
 
 permissions:
   contents: write
