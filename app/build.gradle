@@ -34,3 +34,26 @@ android {
 dependencies {
     // No external dependencies: PauseClip uses only the Android framework and Kotlin stdlib.
 }
+
+// Build-time tooling only: AGP's internal Unified Test Platform configurations
+// pull older transitive versions (netty, guava, protobuf, commons-io) with
+// published advisories. They are never packaged in the APK. Bump them to the
+// advisory-fixed releases within compatible dependency lines.
+configurations.configureEach {
+    resolutionStrategy.eachDependency { details ->
+        def requested = details.requested
+        if (requested.group == 'io.netty') {
+            // 4.1.93.Final -> 4.1.137.Final (GHSA-c4c3-7fpv-j4q5 and other 4.1.x advisories)
+            details.useVersion '4.1.137.Final'
+        } else if (requested.group == 'com.google.guava' && requested.name == 'guava') {
+            // GHSA-xxph-c9ww-hj94 fixed in 33.7.2; -jre flavor matches JVM tooling
+            details.useVersion '33.7.2-jre'
+        } else if (requested.group == 'com.google.protobuf' && requested.name == 'protobuf-java') {
+            // GHSA-735f-pc8j-v9w8 fixed in 3.25.5
+            details.useVersion '3.25.5'
+        } else if (requested.group == 'commons-io' && requested.name == 'commons-io') {
+            // 2.13.0 -> 2.14.0 advisory fix
+            details.useVersion '2.14.0'
+        }
+    }
+}
