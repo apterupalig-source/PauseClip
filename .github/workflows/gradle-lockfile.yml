@@ -26,12 +26,20 @@ jobs:
         with:
           gradle-version: '8.7'
       - name: Write Gradle dependency lock state
-        run: gradle :app:dependencies --write-locks --no-daemon
+        run: |
+          cat > /tmp/lock-init.gradle <<'EOF'
+          allprojects { p ->
+              if (p.name == 'app') {
+                  p.extensions.getByName('dependencyLocking').lockAllConfigurations()
+              }
+          }
+          EOF
+          gradle -I /tmp/lock-init.gradle :app:dependencies --write-locks --no-daemon
+          find . -name '*lockfile' -not -path './.git/*' -print
       - name: Verify the build still succeeds with the lock state
         run: gradle assembleDebug --no-daemon
       - name: Commit generated lockfile(s)
         run: |
-          find . -name '*lockfile' -not -path './.git/*' -print
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A -- '*lockfile' || true
