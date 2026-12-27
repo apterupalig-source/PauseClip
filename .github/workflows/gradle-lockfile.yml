@@ -25,27 +25,42 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-      - name: Write Gradle dependency lock state
+      - name: Generate and verify lock state, then commit result or diagnostics
         run: |
           cat > /tmp/lock-init.gradle <<'EOF'
           allprojects { p ->
               if (p.name == 'app') {
-                  p.extensions.getByName('dependencyLocking').lockAllConfigurations()
+                  def handler = null
+                  try { handler = p.getDependencyLocking() } catch (Throwable ignored) { }
+                  if (handler == null) { handler = p.extensions.findByName('dependencyLocking') }
+                  if (handler == null) { throw new GradleException('dependencyLocking handler not found on ' + p.path) }
+                  handler.lockAllConfigurations()
               }
           }
           EOF
-          gradle -I /tmp/lock-init.gradle :app:dependencies --write-locks --no-daemon
-          find . -name '*lockfile' -not -path './.git/*' -print
-      - name: Verify the build still succeeds with the lock state
-        run: gradle assembleDebug --no-daemon
-      - name: Commit generated lockfile(s)
-        run: |
+          status=0
+          gradle -I /tmp/lock-init.gradle :app:dependencies --write-locks --no-daemon > /tmp/diag.log 2>&1 || status=$?
+          echo "write_locks_exit=$status" >> /tmp/diag.log
+          find . -name '*lockfile' -not -path './.git/*' -print >> /tmp/diag.log
+          if [ "$status" -eq 0 ]; then
+            gradle assembleDebug --no-daemon >> /tmp/diag.log 2>&1 || status=$?
+            echo "assemble_exit=$status" >> /tmp/diag.log
+          fi
+          tail -n 80 /tmp/diag.log
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A -- '*lockfile' || true
-          if git diff --cached --quiet; then
-            echo "No lockfile changes to commit."
+          if [ "$status" -eq 0 ]; then
+            git add -A -- '*lockfile'
+            msg="Add Gradle dependency lockfile for dependency scanning"
           else
-            git commit -m "Add Gradle dependency lockfile for dependency scanning"
+            cp /tmp/diag.log gradle-lockfile-diag.txt
+            git add gradle-lockfile-diag.txt
+            msg="chore: record Gradle lockfile generation diagnostics"
+          fi
+          if git diff --cached --quiet; then
+            echo "Nothing to commit."
+          else
+            git commit -m "$msg"
             git push
           fi
+          exit $status
