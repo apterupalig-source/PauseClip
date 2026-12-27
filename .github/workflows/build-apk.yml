@@ -2,7 +2,7 @@ name: Build PauseClip APK
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ main, appjet ]
 jobs:
   build:
     runs-on: ubuntu-latest
