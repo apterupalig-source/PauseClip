@@ -4,6 +4,12 @@ pluginManagement {
         mavenCentral()
         gradlePluginPortal()
     }
+    // Plugin versions live here (settings-level) so the root project declares
+    // no independent dependency graph outside the lockable :app module.
+    plugins {
+        id 'com.android.application' version '8.5.2'
+        id 'org.jetbrains.kotlin.android' version '1.9.24'
+    }
 }
 
 dependencyResolutionManagement {
